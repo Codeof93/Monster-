@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Monster</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000; overflow:hidden; font-family:'Courier New',monospace; }
+canvas { position:fixed; top:0; left:0; display:block; }
+
+/* ── TITLE SCREEN ── */
+#title {
+  position:fixed; inset:0; z-index:200;
+  background:#000;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:28px; padding:40px;
+  transition:opacity 1.2s;
+}
+#title h1 {
+  font-size:clamp(3rem,12vw,7rem);
+  color:#fff; letter-spacing:8px;
+  text-transform:lowercase;
+  text-shadow:0 0 40px rgba(255,255,255,0.15);
+  animation:titlePulse 3s ease-in-out infinite;
+}
+@keyframes titlePulse{0%,100%{opacity:.9}50%{opacity:1}}
+#title .hint {
+  color:rgba(255,255,255,0.35);
+  font-size:.75rem; letter-spacing:4px;
+  text-transform:lowercase;
+  animation:blink 2s infinite;
+}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:.7}}
+.setup-row {
+  display:flex; gap:10px; flex-wrap:wrap; justify-content:center;
+}
+.setup-label {
+  color:rgba(255,255,255,0.4);
+  font-size:.7rem; letter-spacing:3px;
+  text-align:center; margin-bottom:6px;
+  text-transform:lowercase;
+}
+.opt-btn {
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.2);
+  color:rgba(255,255,255,0.5);
+  font-family:'Courier New',monospace;
+  font-size:.8rem; letter-spacing:2px;
+  padding:8px 18px; cursor:pointer;
+  transition:all .2s; text-transform:lowercase;
+}
+.opt-btn:hover, .opt-btn.sel {
+  border-color:rgba(255,255,255,0.8);
+  color:#fff; background:rgba(255,255,255,0.05);
+}
+#go-btn {
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.3);
+  color:rgba(255,255,255,0.6);
+  font-family:'Courier New',monospace;
+  font-size:.85rem; letter-spacing:4px;
+  padding:12px 36px; cursor:pointer;
+  transition:all .2s; text-transform:lowercase;
+  margin-top:10px;
+}
+#go-btn:hover { border-color:#fff; color:#fff; }
+#go-btn:disabled { opacity:.2; cursor:default; }
+
+/* ── HUD ── */
+#hud { position:fixed; inset:0; z-index:50; pointer-events:none; }
+#timer-display {
+  position:fixed; top:18px; left:50%; transform:translateX(-50%);
+  color:rgba(255,255,255,0.7); font-size:1.1rem; letter-spacing:4px;
+  text-shadow:0 0 8px rgba(0,0,0,1);
+}
+#kids-display {
+  position:fixed; top:18px; left:18px;
+  color:rgba(255,255,255,0.5); font-size:.7rem; letter-spacing:2px;
+  line-height:1.8; text-shadow:0 0 6px #000;
+}
+#danger-bar-wrap {
+  position:fixed; bottom:30px; left:50%; transform:translateX(-50%);
+  width:180px;
+}
+#danger-label {
+  color:rgba(255,255,255,0.3); font-size:.6rem; letter-spacing:3px;
+  text-align:center; margin-bottom:4px;
+}
+#danger-bar {
+  width:100%; height:4px; background:rgba(255,255,255,0.1);
+  border-radius:2px; overflow:hidden;
+}
+#danger-fill {
+  height:100%; width:0%; border-radius:2px;
+  background:rgba(255,80,80,0.8);
+  transition:width .5s, background .5s;
+  box-shadow:0 0 8px rgba(255,80,80,0.6);
+}
+#ui-hint {
+  position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+  color:rgba(255,255,255,0.2); font-size:.6rem; letter-spacing:2px;
+}
+#day-display {
+  position:fixed; top:18px; right:18px;
+  color:rgba(255,255,255,0.25); font-size:.65rem; letter-spacing:2px;
+}
+
+/* ── CAUGHT SCREEN ── */
+#caught {
+  position:fixed; inset:0; z-index:300;
+  background:rgba(0,0,0,0);
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:20px; transition:background 1.5s;
+}
+#caught.show { background:rgba(0,0,0,0.88); }
+#caught-title {
+  color:#fff; font-size:clamp(1.5rem,6vw,3rem);
+  letter-spacing:6px; text-transform:lowercase;
+  opacity:0; transition:opacity 1s;
+}
+#caught-title.show { opacity:1; }
+#caught-sub {
+  color:rgba(255,255,255,0.45); font-size:.8rem;
+  letter-spacing:3px; text-transform:lowercase;
+  opacity:0; transition:opacity 1s;
+}
+#caught-sub.show { opacity:1; }
+.caught-btn {
+  background:transparent; border:1px solid rgba(255,255,255,0.25);
+  color:rgba(255,255,255,0.55); font-family:'Courier New',monospace;
+  font-size:.75rem; letter-spacing:3px; padding:10px 28px;
+  cursor:pointer; transition:all .2s; text-transform:lowercase;
+  opacity:0; transition:opacity 1s, border-color .2s, color .2s;
+}
+.caught-btn.show { opacity:1; }
+.caught-btn:hover { border-color:#fff; color:#fff; }
+
+/* ── WIN SCREEN ── */
+#win {
+  position:fixed; inset:0; z-index:300;
+  background:rgba(0,0,0,0);
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:20px; transition:background 1.5s;
+}
+#win.show { background:rgba(0,0,0,0.88); }
+#win-title {
+  color:#fff; font-size:clamp(1.2rem,5vw,2.5rem);
+  letter-spacing:4px; text-transform:lowercase;
+  opacity:0; transition:opacity 1s; text-align:center;
+}
+#win-title.show { opacity:1; }
+
+/* ── FLASH ── */
+#flash {
+  position:fixed; inset:0; z-index:250;
+  background:rgba(255,50,50,0);
+  pointer-events:none; transition:background .1s;
+}
+#flash.on { background:rgba(255,50,50,0.45); }
+
+/* ── INTRO MESSAGE ── */
+#intro-msg {
+  position:fixed; inset:0; z-index:180;
+  background:#000;
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:24px; padding:40px;
+  transition:opacity 1.5s;
+}
+#intro-text {
+  color:rgba(255,255,255,0.75);
+  font-size:clamp(.85rem,2.5vw,1.05rem);
+  letter-spacing:1px; line-height:2.2;
+  text-align:center; max-width:480px;
+  font-style:italic;
+  opacity:0; transition:opacity 1.5s;
+}
+#intro-ready {
+  color:rgba(255,255,255,0.3);
+  font-size:.7rem; letter-spacing:4px;
+  animation:blink 2s infinite;
+  opacity:0; transition:opacity 1s;
+  cursor:pointer; background:transparent;
+  border:1px solid rgba(255,255,255,0.15);
+  padding:10px 28px; font-family:'Courier New',monospace;
+}
+#intro-ready:hover { color:rgba(255,255,255,0.7); border-color:rgba(255,255,255,0.4); }
+
+/* ── END MESSAGE ── */
+#end-msg {
+  color:rgba(255,255,255,0.4);
+  font-size:.78rem; letter-spacing:2px;
+  font-style:italic; text-align:center;
+  max-width:420px; line-height:2;
+  margin-top:8px;
+  opacity:0; transition:opacity 2s;
+}
+#end-msg.show { opacity:1; }
+
+/* ── GO INSIDE SCREEN ── */
+#inside-screen {
+  position:fixed; inset:0; z-index:400;
+  background:#000;
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:22px; padding:40px;
+  transition:opacity 1.5s;
+}
+#inside-title {
+  color:rgba(255,255,255,0.8);
+  font-size:clamp(1rem,4vw,1.8rem);
+  letter-spacing:4px; text-align:center;
+  font-style:italic; line-height:2;
+  opacity:0; transition:opacity 1.5s;
+  max-width:460px; white-space:pre-line;
+}
+#inside-sub {
+  color:rgba(255,255,255,0.3);
+  font-size:.75rem; letter-spacing:3px;
+  font-style:italic; text-align:center;
+  opacity:0; transition:opacity 1.5s;
+}
+/* ── MOBILE ── */
+#mobile-ui { display:none; }
+@media (pointer:coarse), (max-width:768px) {
+  #mobile-ui { display:block; }
+  #ui-hint { display:none; }
+  /* Bigger touch targets for all buttons */
+  .opt-btn { padding:14px 22px; font-size:.9rem; min-width:70px; }
+  #go-btn { padding:16px 44px; font-size:1rem; }
+  .caught-btn { padding:16px 36px; font-size:.9rem; }
+  #intro-ready { padding:16px 44px; font-size:.9rem; }
+  /* Stack setup rows nicely on small screens */
+  .setup-row { gap:12px; }
+  #title { gap:22px; }
+  /* Danger bar bigger */
+  #danger-bar { height:6px; }
+  #timer-display { font-size:1.3rem; }
+}
+#m-joy-zone {
+  position:fixed; bottom:28px; left:24px; z-index:100;
+  width:110px; height:110px;
+  background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.15); border-radius:50%;
+  touch-action:none;
+}
+#m-joy-knob {
+  position:absolute; width:44px; height:44px;
+  background:rgba(255,255,255,0.25); border-radius:50%;
+  top:50%; left:50%; transform:translate(-50%,-50%);
+  pointer-events:none;
+  box-shadow:0 0 10px rgba(255,255,255,0.1);
+}
+#m-look-zone {
+  position:fixed; bottom:0; right:0; z-index:99;
+  width:58vw; height:100vh; touch-action:none;
+}
+/* Mobile look hint */
+#m-look-hint {
+  position:fixed; bottom:52px; right:20px; z-index:101;
+  color:rgba(255,255,255,0.2); font-size:.6rem; letter-spacing:2px;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div id="title">
+  <h1>monster</h1>
+  <div class="hint" id="setup-hint">set up your game</div>
+
+  <div>
+    <div class="setup-label">night</div>
+    <div class="setup-row">
+      <button class="opt-btn sel" data-g="day" data-v="friday">friday</button>
+      <button class="opt-btn" data-g="day" data-v="saturday">saturday</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="setup-label">kids out tonight</div>
+    <div class="setup-row">
+      <button class="opt-btn sel" data-g="kids" data-v="3">3</button>
+      <button class="opt-btn" data-g="kids" data-v="5">5</button>
+      <button class="opt-btn" data-g="kids" data-v="10">10</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="setup-label">how long</div>
+    <div class="setup-row">
+      <button class="opt-btn sel" data-g="time" data-v="600">10 min</button>
+      <button class="opt-btn" data-g="time" data-v="900">15 min</button>
+      <button class="opt-btn" data-g="time" data-v="1800">30 min</button>
+    </div>
+  </div>
+
+  <button id="go-btn">go outside</button>
+</div>
+
+<!-- INTRO MESSAGE -->
+<div id="intro-msg">
+  <div id="intro-text"></div>
+  <button id="intro-ready">go outside</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="timer-display">10:00</div>
+  <div id="kids-display"></div>
+  <div id="day-display">friday night</div>
+  <div id="danger-bar-wrap">
+    <div id="danger-label">monster nearby</div>
+    <div id="danger-bar"><div id="danger-fill"></div></div>
+  </div>
+  <div id="ui-hint">wasd — move &nbsp;|&nbsp; drag — look</div>
+</div>
+
+<!-- CAUGHT -->
+<div id="caught">
+  <div id="caught-title">got you.</div>
+  <div id="caught-sub">the monster found you</div>
+  <button class="caught-btn" id="keep-running">keep running</button>
+  <button class="caught-btn" id="go-inside">go inside</button>
+</div>
+
+<!-- WIN -->
+<div id="win">
+  <div id="end-msg"></div>
+  <div id="win-title">you made it.<br><span style="font-size:.6em;color:rgba(255,255,255,0.4);letter-spacing:3px">survived the whole night</span></div>
+  <button class="caught-btn" id="play-again" style="opacity:0;transition:opacity 1s">play again</button>
+</div>
+
+<!-- GO INSIDE SCREEN -->
+<div id="inside-screen">
+  <div id="inside-title"></div>
+  <div id="inside-sub">play again tomorrow night</div>
+  <button class="caught-btn" id="inside-play-again" style="opacity:0;transition:opacity 1.5s">play again</button>
+</div>
+
+<!-- FLASH -->
+<div id="flash"></div>
+
+<!-- MOBILE -->
+<div id="mobile-ui">
+  <div id="m-joy-zone"><div id="m-joy-knob"></div></div>
+  <div id="m-look-zone"></div>
+</div>
+<div id="m-look-hint">drag to look</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+
+if(typeof THREE==='undefined'){
+  document.body.innerHTML='<div style="color:#fff;padding:40px;font-family:monospace">requires internet connection</div>';
+  return;
+}
+
+// ── SETTINGS ────────────────────────────────────────────────────
+var cfg = { day:'friday', kids:3, time:600 };
+
+// Option buttons
+document.querySelectorAll('.opt-btn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var g = this.dataset.g;
+    document.querySelectorAll('[data-g="'+g+'"]').forEach(function(b){ b.classList.remove('sel'); });
+    this.classList.add('sel');
+    cfg[g] = isNaN(Number(this.dataset.v)) ? this.dataset.v : Number(this.dataset.v);
+  });
+});
+
+document.getElementById('go-btn').addEventListener('click', function(){
+  var ts = document.getElementById('title');
+  ts.style.opacity='0';
+  setTimeout(function(){
+    ts.style.display='none';
+    showIntro();
+  }, 1300);
+});
+
+var fridayMsg = "It’s Friday night.\nTGIF is finished. You still have energy.\nYou give your friends a call, they are up for a late night game.\nThey are ready for, Monster.";
+var saturdayMsg = "It’s Saturday night.\nSnick is just about over.\nYou feel enchanted by the Are You Afraid of the Dark ending,\nand want to have a spooky time.\nYour friends are in, and ready to go.";
+
+function showIntro(){
+  var intro = document.getElementById('intro-msg');
+  var txt = document.getElementById('intro-text');
+  var rdy = document.getElementById('intro-ready');
+  var msg = cfg.day === 'saturday' ? saturdayMsg : fridayMsg;
+  txt.textContent = msg;
+  txt.style.whiteSpace = 'pre-line';
+  intro.style.display = 'flex';
+  setTimeout(function(){ intro.style.opacity='1'; },50);
+  setTimeout(function(){ txt.style.opacity='1'; },400);
+  setTimeout(function(){ rdy.style.opacity='1'; },2200);
+  rdy.onclick = function(){
+    intro.style.opacity='0';
+    setTimeout(function(){ intro.style.display='none'; startGame(); },1300);
+  };
+}
+
+// ── RENDERER ────────────────────────────────────────────────────
+var renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060d1a);
+scene.fog = new THREE.FogExp2(0x050d18, 0.028);
+
+var camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 120);
+camera.position.set(0, 1.7, 0);
+
+// ── HELPERS ─────────────────────────────────────────────────────
+function rng(a,b){ return a+Math.random()*(b-a); }
+function box(w,h,d,col,rx,ry,rz){
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color:col}));
+  m.castShadow=true; m.receiveShadow=true;
+  if(rx) m.rotation.x=rx; if(ry) m.rotation.y=ry; if(rz) m.rotation.z=rz;
+  return m;
+}
+
+// ── AMBIENT LIGHT (very dark) ────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x223344, 2.2));
+var moonLight = new THREE.DirectionalLight(0x4466bb, 0.55);
+moonLight.position.set(20,40,10);
+scene.add(moonLight);
+// Street lamps along both streets
+var lampPositions = [[-30,3,0],[-10,3,0],[10,3,0],[30,3,0],[-30,3,28],[-10,3,28],[10,3,28],[30,3,28]];
+lampPositions.forEach(function(lp){
+  var sl = new THREE.PointLight(0xffeeaa, 1.4, 14);
+  sl.position.set(lp[0],lp[1],lp[2]); scene.add(sl);
+  // Lamp post
+  var post = new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,3,5), new THREE.MeshLambertMaterial({color:0x444444}));
+  post.position.set(lp[0],1.5,lp[2]); scene.add(post);
+  var head = new THREE.Mesh(new THREE.BoxGeometry(.3,.15,.3), new THREE.MeshLambertMaterial({color:0x555555}));
+  head.position.set(lp[0],3.1,lp[2]); scene.add(head);
+});
+
+// ── FLASHLIGHT (player) ──────────────────────────────────────────
+var flashlight = new THREE.SpotLight(0xffffff, 8, 28, Math.PI/7, 0.35, 1.2);
+flashlight.castShadow = false;
+scene.add(flashlight);
+scene.add(flashlight.target);
+
+// ── GROUND ───────────────────────────────────────────────────────
+// Two parallel streets + yards
+// Street 1 at z=0, Street 2 at z=28
+// Streets run east-west (x axis), ~80 units long
+
+// Grass yards
+var grassMat = new THREE.MeshLambertMaterial({color:0x142a10});
+var dirtMat  = new THREE.MeshLambertMaterial({color:0x2a2520});
+
+// Main ground
+var gnd = new THREE.Mesh(new THREE.PlaneGeometry(100,60), grassMat);
+gnd.rotation.x=-Math.PI/2; gnd.position.set(0,0,14); gnd.receiveShadow=true;
+scene.add(gnd);
+
+// Street 1
+var st1 = new THREE.Mesh(new THREE.PlaneGeometry(90,6), dirtMat);
+st1.rotation.x=-Math.PI/2; st1.position.set(0,0.01,0); st1.receiveShadow=true;
+scene.add(st1);
+// Street 2
+var st2 = new THREE.Mesh(new THREE.PlaneGeometry(90,6), dirtMat);
+st2.rotation.x=-Math.PI/2; st2.position.set(0,0.01,28); st2.receiveShadow=true;
+scene.add(st2);
+
+// Sidewalks
+var swMat = new THREE.MeshLambertMaterial({color:0x3a3a3a});
+[-2,2,26,30].forEach(function(z){
+  var sw = new THREE.Mesh(new THREE.PlaneGeometry(90,1.2),swMat);
+  sw.rotation.x=-Math.PI/2; sw.position.set(0,0.015,z);
+  scene.add(sw);
+});
+
+// ── HOUSES ───────────────────────────────────────────────────────
+var houseCols = [0x4a4038,0x384048,0x403c34,0x344438,0x3c3830,0x384038];
+var roofCols  = [0x2a2018,0x242424,0x2c2218,0x202428];
+var porchLights = [];
+var houses = [];
+var solidBoxes = [];
+
+function makeHouse(x, z, side) {
+  // side: 1 = south of street (front door faces street), -1 = north
+  var g = new THREE.Group();
+  var hc = houseCols[Math.floor(Math.random()*houseCols.length)];
+  var rc = roofCols[Math.floor(Math.random()*roofCols.length)];
+  var w=rng(7,10), d=rng(6,8), h=rng(3.5,4.5);
+
+  // Body
+  var body = box(w,h,d,hc);
+  body.position.y=h/2; g.add(body);
+
+  // Roof
+  var roofH = rng(1.8,2.8);
+  var roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.78, roofH, 4), new THREE.MeshLambertMaterial({color:rc}));
+  roof.position.y=h+roofH/2; roof.rotation.y=Math.PI/4; roof.castShadow=true;
+  g.add(roof);
+
+  // Porch
+  var porchW = rng(3,4.5);
+  var porch = box(porchW, .18, 2, 0x1a1614);
+  porch.position.set(0, .09, side*(d/2+1)); g.add(porch);
+
+  // Porch steps
+  var step = box(porchW*.8, .2, .5, 0x202018);
+  step.position.set(0, .1, side*(d/2+2)); g.add(step);
+
+  // Porch light — warm orange glow
+  var pLight = new THREE.PointLight(0xffaa44, 2.2, 10);
+  pLight.position.set(0, h-0.3, side*(d/2+0.5));
+  g.add(pLight);
+  porchLights.push({light:pLight, group:g, x:x, z:z+side*(d/2+0.5)});
+
+  // Small lamp fixture
+  var lamp = box(.15,.4,.15,0x2a2020);
+  lamp.position.set(0,h-0.1,side*(d/2+0.4)); g.add(lamp);
+
+  // Windows — dark with faint warm glow
+  var winMat = new THREE.MeshBasicMaterial({color:0xcc8833, transparent:true, opacity:.75});
+  var winPositions = [[-w*.28,h*.6,side*d/2+.01],[w*.28,h*.6,side*d/2+.01]];
+  winPositions.forEach(function(wp){
+    var win = new THREE.Mesh(new THREE.PlaneGeometry(.9,1.1), winMat);
+    win.position.set(wp[0],wp[1],wp[2]);
+    if(Math.abs(wp[2])>d/2) win.rotation.y = wp[2]>0?0:Math.PI;
+    g.add(win);
+    // dim interior light
+    var wl = new THREE.PointLight(0xffaa44,.5,4);
+    wl.position.set(wp[0],wp[1],wp[2]*.8); g.add(wl);
+  });
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+  houses.push({x:x, z:z, w:w, d:d, group:g});
+  return g;
+}
+
+// Row 1 — south of street 1 (z=0), houses face north
+var hx = -38;
+while(hx < 42){
+  var hW = rng(7,10);
+  makeHouse(hx, -11, 1);
+  hx += hW + rng(2,5);
+}
+// Row 2 — between streets, faces street 1 (south) or street 2 (north)
+hx=-38;
+while(hx<42){
+  var hW=rng(7,10);
+  makeHouse(hx, 10, -1); // faces street 1
+  hx+=hW+rng(2,5);
+}
+hx=-38;
+while(hx<42){
+  var hW=rng(7,10);
+  makeHouse(hx, 18, 1); // faces street 2
+  hx+=hW+rng(2,5);
+}
+// Row 3 — north of street 2
+hx=-38;
+while(hx<42){
+  var hW=rng(7,10);
+  makeHouse(hx, 39, -1);
+  hx+=hW+rng(2,5);
+}
+
+// ── SAFE HOUSE ─────────────────────────────────────────────────
+// One specific house with a glowing green porch light — safe alcove inside
+var safeHouseX = 10, safeHouseZ = -11;
+var safeHouseRadius = 4.5;
+(function(){
+  var g = new THREE.Group();
+  // Body — slightly different color so it stands out faintly
+  var body = box(8, 4, 7, 0x2a3828);
+  body.position.y = 2; g.add(body);
+  // Roof
+  var roof = new THREE.Mesh(new THREE.ConeGeometry(6.5,2.5,4), new THREE.MeshLambertMaterial({color:0x1a2818}));
+  roof.position.y = 5.2; roof.rotation.y = Math.PI/4; roof.castShadow=true; g.add(roof);
+  // Porch
+  var porch = box(4, .18, 2.5, 0x1e241c);
+  porch.position.set(0, .09, 3.75); g.add(porch);
+  // Step
+  var step = box(3, .2, .5, 0x222820);
+  step.position.set(0, .1, 5.1); g.add(step);
+  // GREEN porch light — the tell
+  var greenLight = new THREE.PointLight(0x44ff66, 4.5, 18);
+  greenLight.position.set(0, 3.7, 3.5); g.add(greenLight);
+  // Small lamp fixture
+  var lamp = box(.15,.4,.15,0x2a3020);
+  lamp.position.set(0, 3.9, 3.4); g.add(lamp);
+  // Windows
+  var winM = new THREE.MeshBasicMaterial({color:0x224422, transparent:true, opacity:.8});
+  [[-2.2,2.4,3.51],[2.2,2.4,3.51]].forEach(function(wp){
+    var win = new THREE.Mesh(new THREE.PlaneGeometry(.9,1.1),winM);
+    win.position.set(wp[0],wp[1],wp[2]); g.add(win);
+    var wl=new THREE.PointLight(0x336633,.4,3); wl.position.set(wp[0],wp[1],wp[2]*.8); g.add(wl);
+  });
+  // Alcove entrance marker — faint glow on ground
+  var alcoveGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.2,12),
+    new THREE.MeshBasicMaterial({color:0x224422, transparent:true, opacity:0.35})
+  );
+  alcoveGlow.rotation.x=-Math.PI/2; alcoveGlow.position.set(0,.02,4.2); g.add(alcoveGlow);
+  // Big vertical green beacon — visible from anywhere on the map
+  var beacon = new THREE.SpotLight(0x00ff44, 3.5, 60, Math.PI/22, 0.3, 1.2);
+  beacon.position.set(0, 4.5, 3.5);
+  beacon.target.position.set(0, 30, 3.5);
+  g.add(beacon); g.add(beacon.target);
+
+  // Glowing green ring on the ground at the safe spot
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.0, 1.6, 24),
+    new THREE.MeshBasicMaterial({color:0x00ff66, transparent:true, opacity:0.55, side:THREE.DoubleSide})
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.set(0, 0.02, 4.2);
+  g.add(ring);
+
+  // Floating text sign above porch
+  var signCv = document.createElement('canvas');
+  signCv.width=256; signCv.height=64;
+  var sCtx = signCv.getContext('2d');
+  sCtx.fillStyle='rgba(0,0,0,0.7)'; sCtx.fillRect(0,0,256,64);
+  sCtx.strokeStyle='#00ff66'; sCtx.lineWidth=2; sCtx.strokeRect(2,2,252,60);
+  sCtx.fillStyle='#00ff66'; sCtx.font='bold 22px Courier New';
+  sCtx.textAlign='center'; sCtx.fillText('SAFE HOUSE', 128, 40);
+  var signMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 0.55),
+    new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(signCv), transparent:true})
+  );
+  signMesh.position.set(0, 4.8, 3.6);
+  g.add(signMesh);
+
+  g.position.set(safeHouseX, 0, safeHouseZ);
+  scene.add(g);
+  // Add to solid boxes
+  solidBoxes.push({minX:safeHouseX-4.4, maxX:safeHouseX+4.4, minZ:safeHouseZ-3.9, maxZ:safeHouseZ+3.9});
+  // Add green porch light to list
+  porchLights.push({light:greenLight, x:safeHouseX, z:safeHouseZ+3.5});
+})();
+
+// ── TREES ────────────────────────────────────────────────────────
+var tMat = new THREE.MeshLambertMaterial({color:0x182418});
+var tTrunk = new THREE.MeshLambertMaterial({color:0x2a1e10});
+function makeTree(x,z){
+  var g=new THREE.Group();
+  var trH=rng(4,7);
+  var trunk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.18,trH,6),tTrunk);
+  trunk.position.y=trH/2; trunk.castShadow=true; g.add(trunk);
+  var cr=new THREE.Mesh(new THREE.SphereGeometry(rng(1.2,2),7,6),tMat);
+  cr.position.y=trH+rng(.5,1); cr.castShadow=true; g.add(cr);
+  g.position.set(x,0,z); scene.add(g);
+}
+// Scatter trees in yards
+var treeSpots=[
+  [-30,6],[-18,7],[-5,5],[8,6],[22,7],[35,6],
+  [-28,22],[-14,21],[0,23],[16,22],[30,21],
+  [-32,35],[-20,36],[-8,34],[10,35],[28,36],
+  [-25,-7],[-10,-6],[5,-7],[20,-6],[34,-7],
+  [-15,14],[12,13],[-30,16],[32,15]
+];
+treeSpots.forEach(function(t){ makeTree(t[0],t[1]); });
+
+// ── SHEDS / GARAGES ──────────────────────────────────────────────
+var hidingSpots = [];
+function makeShed(x,z){
+  var g=new THREE.Group();
+  var w=rng(2.5,4), d=rng(2.5,3.5), h=rng(2,2.8);
+  var shed=box(w,h,d,0x344030);
+  shed.position.y=h/2; g.add(shed);
+  var sRoof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.75,1,4),new THREE.MeshLambertMaterial({color:0x100e0c}));
+  sRoof.position.y=h+.5; sRoof.rotation.y=Math.PI/4; sRoof.castShadow=true; g.add(sRoof);
+  g.position.set(x,0,z); scene.add(g);
+  hidingSpots.push({x:x,z:z,r:Math.max(w,d)/2+.5});
+}
+makeShed(-20,8); makeShed(5,7); makeShed(22,8);
+makeShed(-10,20); makeShed(18,20); makeShed(-28,20);
+makeShed(30,8); makeShed(-35,22);
+
+// Garages
+function makeGarage(x,z){
+  var g=new THREE.Group();
+  var w=rng(5,7), d=rng(5,6), h=rng(3,3.8);
+  var gar=box(w,h,d,0x3a3828);
+  gar.position.y=h/2; g.add(gar);
+  var door=box(w*.7,.1,d*.5+.1,0x141010);
+  door.position.set(0,h*.4,d/2+.06); door.rotation.y=0; g.add(door);
+  g.position.set(x,0,z); scene.add(g);
+  hidingSpots.push({x:x,z:z,r:Math.max(w,d)/2+.5});
+}
+makeGarage(-15,-7); makeGarage(10,-6); makeGarage(25,8);
+makeGarage(-5,22); makeGarage(20,35); makeGarage(-30,8);
+
+// Fences along some yards
+var fenceMat = new THREE.MeshLambertMaterial({color:0x141210});
+for(var fi=0;fi<8;fi++){
+  var fx=rng(-35,35), fz=rng(4,24), fl=rng(3,8);
+  for(var fp=0;fp<fl;fp++){
+    var post=new THREE.Mesh(new THREE.BoxGeometry(.08,1,.08),fenceMat);
+    post.position.set(fx+fp*.5,0.5,fz); scene.add(post);
+  }
+}
+
+// ── COLLISION BOUNDS (simple AABB) ──────────────────────────────
+// Populate solidBoxes from houses
+houses.forEach(function(h){
+  solidBoxes.push({minX:h.x-h.w/2-0.4, maxX:h.x+h.w/2+0.4, minZ:h.z-h.d/2-0.4, maxZ:h.z+h.d/2+0.4});
+});
+
+// ── MONSTER (the dad) ────────────────────────────────────────────
+var monsterGroup = new THREE.Group();
+var monMat  = new THREE.MeshLambertMaterial({color:0x8a7060});
+var monMat2 = new THREE.MeshLambertMaterial({color:0x6a5848});
+
+// Body
+var mBody = new THREE.Mesh(new THREE.BoxGeometry(1.1,1.6,0.7),monMat);
+mBody.position.y=1.5; mBody.castShadow=true; monsterGroup.add(mBody);
+// Head
+var mHead = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.7,0.65),monMat);
+mHead.position.y=2.6; mHead.castShadow=true; monsterGroup.add(mHead);
+// Arms
+var mArmL = new THREE.Mesh(new THREE.BoxGeometry(0.28,1.1,0.28),monMat2);
+mArmL.position.set(-0.7,1.8,0); monsterGroup.add(mArmL);
+var mArmR = new THREE.Mesh(new THREE.BoxGeometry(0.28,1.1,0.28),monMat2);
+mArmR.position.set(0.7,1.8,0); monsterGroup.add(mArmR);
+// Legs
+var mLegL = new THREE.Mesh(new THREE.BoxGeometry(0.32,1.1,0.32),monMat2);
+mLegL.position.set(-0.3,0.55,0); monsterGroup.add(mLegL);
+var mLegR = mLegL.clone(); mLegR.position.set(0.3,0.55,0); monsterGroup.add(mLegR);
+// Eyes — faint glow
+var eyeMat = new THREE.MeshBasicMaterial({color:0xff4400, transparent:false});
+var eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06,5,4),eyeMat);
+eyeL.position.set(-0.15,2.62,0.33); monsterGroup.add(eyeL);
+var eyeR = eyeL.clone(); eyeR.position.set(0.15,2.62,0.33); monsterGroup.add(eyeR);
+// Monster point light (barely visible glow)
+var monGlow = new THREE.PointLight(0xff2200, 1.8, 6);
+monGlow.position.set(0,2,0); monsterGroup.add(monGlow);
+// Top light so monster silhouette is always readable
+var monTopLight = new THREE.PointLight(0xaaaacc, 1.2, 5);
+monTopLight.position.set(0, 4, 0); monsterGroup.add(monTopLight);
+
+monsterGroup.position.set(-42, 0, 0);
+scene.add(monsterGroup);
+
+// ── OTHER KIDS ───────────────────────────────────────────────────
+var kidMat = new THREE.MeshLambertMaterial({color:0x4466aa});
+var kidMat2 = new THREE.MeshLambertMaterial({color:0x3a6a3a});
+var kidMats = [kidMat, kidMat2,
+  new THREE.MeshLambertMaterial({color:0x7a4a8a}),
+  new THREE.MeshLambertMaterial({color:0x3a7a7a}),
+  new THREE.MeshLambertMaterial({color:0xaa7722})
+];
+
+var kids = [];
+function makeKid(i){
+  var g=new THREE.Group();
+  var km=kidMats[i%kidMats.length];
+  var kb=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.85,0.35),km);
+  kb.position.y=0.8; kb.castShadow=true; g.add(kb);
+  var kh=new THREE.Mesh(new THREE.SphereGeometry(0.22,7,6),km);
+  kh.position.y=1.45; g.add(kh);
+  var kll=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.55,0.15),km);
+  kll.position.set(-0.18,0.3,0); g.add(kll);
+  var klr=kll.clone(); klr.position.set(0.18,0.3,0); g.add(klr);
+  // small flashlight beam
+  var kfl=new THREE.SpotLight(0xfff5e0,0.6,6,Math.PI/10,0.6,2);
+  kfl.castShadow=false; g.add(kfl); g.add(kfl.target);
+  var angle=rng(0,Math.PI*2);
+  g.position.set(
+    camera.position.x + Math.cos(angle)*rng(1.5,3.5),
+    0,
+    camera.position.z + Math.sin(angle)*rng(1.5,3.5)
+  );
+  g.userData={caught:false, vx:0, vz:0, fleeing:false, fl:kfl};
+  scene.add(g); kids.push(g);
+}
+
+// ── GAME STATE ───────────────────────────────────────────────────
+var gameRunning=false, gamePaused=false;
+var timeLeft=600, totalTime=600;
+var playerCaught=false, caughtCount=0;
+var inSafeSpot=false, safeTimer=0, safeWarned=false;
+var safeSpotX=10, safeSpotZ=-7;
+var monsterStarted=false;
+var yaw=0, pitch=0;
+var mobileMove={x:0,y:0};
+var keys={};
+var clock=new THREE.Clock();
+var danger=0; // 0-1
+var lastMoanTime=0;
+var inPorchLight=false, porchTimer=0;
+
+// ── AUDIO ────────────────────────────────────────────────────────
+var audioCtx=null;
+function initAudio(){ if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); }
+
+function moan(){
+  if(!audioCtx) return;
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type='sawtooth';
+  o.frequency.setValueAtTime(80+Math.random()*40,audioCtx.currentTime);
+  o.frequency.linearRampToValueAtTime(55+Math.random()*20,audioCtx.currentTime+1.2);
+  g.gain.setValueAtTime(0,audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.12,audioCtx.currentTime+0.2);
+  g.gain.linearRampToValueAtTime(0,audioCtx.currentTime+1.6);
+  var lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=200;
+  o.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime+1.8);
+}
+
+function grunt(){
+  if(!audioCtx) return;
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type='sawtooth'; o.frequency.value=90+Math.random()*30;
+  g.gain.setValueAtTime(0,audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.09,audioCtx.currentTime+0.08);
+  g.gain.linearRampToValueAtTime(0,audioCtx.currentTime+0.5);
+  var lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=220;
+  o.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime+0.6);
+}
+
+function footstep(){
+  if(!audioCtx) return;
+  var buf=audioCtx.createBuffer(1,audioCtx.sampleRate*0.12,audioCtx.sampleRate);
+  var d=buf.getChannelData(0);
+  for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.5)*0.4;
+  var src=audioCtx.createBufferSource(); src.buffer=buf;
+  var lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=300;
+  var g=audioCtx.createGain(); g.gain.value=0.06;
+  src.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+  src.start();
+}
+
+function nightAmbience(){
+  if(!audioCtx) return;
+  // Very faint cricket-like tone
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type='sine'; o.frequency.value=3800+Math.random()*400;
+  g.gain.setValueAtTime(0,audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.008,audioCtx.currentTime+.02);
+  g.gain.linearRampToValueAtTime(0,audioCtx.currentTime+.1);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime+.12);
+}
+
+function scheduleAmbience(){
+  setTimeout(function(){
+    nightAmbience();
+    for(var i=0;i<2+Math.floor(Math.random()*3);i++){
+      (function(d){setTimeout(nightAmbience,d);})(i*(60+Math.random()*50));
+    }
+    scheduleAmbience();
+  }, 1500+Math.random()*4000);
+}
+
+// ── INPUT ────────────────────────────────────────────────────────
+document.addEventListener('keydown',function(e){keys[e.code]=true;});
+document.addEventListener('keyup',function(e){keys[e.code]=false;});
+
+var dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('click',function(){ renderer.domElement.requestPointerLock(); });
+renderer.domElement.style.touchAction='none';
+document.body.style.touchAction='none';
+// Prevent pinch zoom
+document.addEventListener('gesturestart',function(e){e.preventDefault();},{passive:false});
+document.addEventListener('gesturechange',function(e){e.preventDefault();},{passive:false});
+document.addEventListener('mousemove',function(e){
+  if(document.pointerLockElement===renderer.domElement&&gameRunning){
+    yaw-=e.movementX*.0026; pitch-=e.movementY*.0026;
+    pitch=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,pitch));
+  }
+});
+renderer.domElement.addEventListener('mousedown',function(e){dragging=true;lastX=e.clientX;lastY=e.clientY;});
+document.addEventListener('mouseup',function(){dragging=false;});
+document.addEventListener('mousemove',function(e){
+  if(dragging&&document.pointerLockElement!==renderer.domElement&&gameRunning){
+    yaw-=(e.clientX-lastX)*.004; pitch-=(e.clientY-lastY)*.004;
+    pitch=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,pitch));
+    lastX=e.clientX; lastY=e.clientY;
+  }
+});
+
+// Mobile
+var mjZone=document.getElementById('m-joy-zone');
+var mjKnob=document.getElementById('m-joy-knob');
+var mlZone=document.getElementById('m-look-zone');
+if(mjZone){
+  var joyActive=false,joyBase={x:0,y:0};
+  function joyStart(e){
+    e.preventDefault(); joyActive=true;
+    var r=mjZone.getBoundingClientRect();
+    joyBase={x:r.left+r.width/2,y:r.top+r.height/2};
+  }
+  function joyMove(e){
+    e.preventDefault(); if(!joyActive)return;
+    var t=e.touches[0],dx=t.clientX-joyBase.x,dy=t.clientY-joyBase.y;
+    var dist=Math.sqrt(dx*dx+dy*dy),maxD=35;
+    if(dist>maxD){dx=dx/dist*maxD;dy=dy/dist*maxD;}
+    mjKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+    mobileMove.x=dx/maxD; mobileMove.y=dy/maxD;
+  }
+  function joyEnd(){joyActive=false;mobileMove.x=0;mobileMove.y=0;if(mjKnob)mjKnob.style.transform='translate(-50%,-50%)';}
+  mjZone.addEventListener('touchstart',joyStart,{passive:false});
+  mjZone.addEventListener('touchmove',joyMove,{passive:false});
+  mjZone.addEventListener('touchend',joyEnd,{passive:false});
+  mjZone.addEventListener('touchcancel',joyEnd,{passive:false});
+}
+if(mlZone){
+  var lookActive=false,lookLast={x:0,y:0};
+  function lookStart(e){e.preventDefault();lookActive=true;lookLast={x:e.touches[0].clientX,y:e.touches[0].clientY};}
+  function lookMove(e){
+    e.preventDefault(); if(!lookActive)return;
+    yaw-=(e.touches[0].clientX-lookLast.x)*.005;
+    pitch-=(e.touches[0].clientY-lookLast.y)*.005;
+    pitch=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,pitch));
+    lookLast={x:e.touches[0].clientX,y:e.touches[0].clientY};
+  }
+  function lookEnd(){lookActive=false;}
+  mlZone.addEventListener('touchstart',lookStart,{passive:false});
+  mlZone.addEventListener('touchmove',lookMove,{passive:false});
+  mlZone.addEventListener('touchend',lookEnd,{passive:false});
+  mlZone.addEventListener('touchcancel',lookEnd,{passive:false});
+}
+
+// ── HUD HELPERS ──────────────────────────────────────────────────
+function updateTimer(){
+  var m=Math.floor(timeLeft/60), s=Math.floor(timeLeft%60);
+  document.getElementById('timer-display').textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+}
+function updateKidsHUD(){
+  var alive=kids.filter(function(k){return!k.userData.caught;}).length;
+  var txt='';
+  kids.forEach(function(k,i){
+    txt+=(k.userData.caught?'✗':'●')+' ';
+  });
+  document.getElementById('kids-display').textContent='kids: '+txt;
+}
+function setDanger(d){
+  danger=Math.max(0,Math.min(1,d));
+  var fill=document.getElementById('danger-fill');
+  fill.style.width=(danger*100)+'%';
+  var r=Math.floor(danger*255), g2=Math.floor((1-danger)*120);
+  fill.style.background='rgba('+r+','+g2+',50,0.85)';
+}
+
+// ── COLLISION CHECK ───────────────────────────────────────────────
+function checkCollision(x,z,radius){
+  for(var i=0;i<solidBoxes.length;i++){
+    var b=solidBoxes[i];
+    if(x+radius>b.minX&&x-radius<b.maxX&&z+radius>b.minZ&&z-radius<b.maxZ) return true;
+  }
+  // world bounds
+  if(x<-45||x>45||z<-15||z>45) return true;
+  return false;
+}
+
+// ── MONSTER BEHAVIOR ─────────────────────────────────────────────
+var monsterPos={x:-42,z:0};
+var monsterAngle=0;
+var monsterSpeed=1.4;
+var monsterWalkPhase=0;
+var lastFootstep=0;
+
+// Monster patrol loop — strictly on the two streets,
+// crossing at the open ends of the block (x=-42 and x=42, no houses there)
+var monWaypoints = [
+  // Start west end, cross south to north
+  {x:-42, z: 0},
+  {x:-42, z:14},
+  {x:-42, z:28},
+  // East along street 2 (north street)
+  {x:-30, z:28},
+  {x:-15, z:28},
+  {x:  0, z:28},
+  {x: 15, z:28},
+  {x: 30, z:28},
+  // Cross east end north to south
+  {x: 42, z:28},
+  {x: 42, z:14},
+  {x: 42, z: 0},
+  // West along street 1 (south street)
+  {x: 30, z: 0},
+  {x: 15, z: 0},
+  {x:  0, z: 0},
+  {x:-15, z: 0},
+  {x:-30, z: 0},
+];
+var monWpIdx = 0;
+var monChasing = false; // true when close enough to go direct
+
+function updateMonster(dt,t){
+  if(!monsterStarted) return;
+  var px=camera.position.x, pz=camera.position.z;
+  var dx=px-monsterPos.x, dz=pz-monsterPos.z;
+  var dist=Math.sqrt(dx*dx+dz*dz);
+
+  // Speed up when close or player in porch light
+  // Random aggression bursts
+  if(!monsterGroup.userData.rageTil) monsterGroup.userData.rageTil=0;
+  if(!monsterGroup.userData.nextRage) monsterGroup.userData.nextRage=rng(12,30);
+  if(t>monsterGroup.userData.nextRage && t>monsterGroup.userData.rageTil){
+    monsterGroup.userData.rageTil = t + rng(3,7);
+    monsterGroup.userData.nextRage = t + rng(15,35);
+    if(audioCtx) grunt();
+    setTimeout(function(){ if(audioCtx) moan(); },400);
+  }
+  var raging = t < monsterGroup.userData.rageTil;
+  var spd=monsterSpeed*(dist<12?1.5:1)*(inPorchLight?1.7:1)*(raging?2.4:1);
+  // Pulse monster glow red during rage
+  monGlow.intensity = raging ? 3.5 + Math.sin(t*12)*1.5 : 1.8;
+
+  // Track player stillness
+  if(!monsterGroup.userData.lastPX) { monsterGroup.userData.lastPX=px; monsterGroup.userData.lastPZ=pz; monsterGroup.userData.stillTime=0; }
+  var movedDist = Math.sqrt(Math.pow(px-monsterGroup.userData.lastPX,2)+Math.pow(pz-monsterGroup.userData.lastPZ,2));
+  if(movedDist > 0.3){ monsterGroup.userData.lastPX=px; monsterGroup.userData.lastPZ=pz; monsterGroup.userData.stillTime=0; }
+  else { monsterGroup.userData.stillTime+=dt; }
+  var stillTime = monsterGroup.userData.stillTime;
+  // After 4 seconds still, monster locks on hard regardless of distance
+  var lockOn = stillTime > 4;
+
+  var targetX, targetZ;
+  if(dist<22 || lockOn){
+    // Always chase — go straight for player
+    monChasing=true;
+    targetX=px; targetZ=pz;
+    // Accelerate the longer player is still
+    if(stillTime>4) spd = spd * Math.min(3.0, 1.0 + (stillTime-4)*0.25);
+  } else {
+    // Follow waypoints along streets, always drifting toward player side
+    monChasing=false;
+    var wp=monWaypoints[monWpIdx];
+    var wdx=wp.x-monsterPos.x, wdz=wp.z-monsterPos.z;
+    var wdist=Math.sqrt(wdx*wdx+wdz*wdz);
+    if(wdist<2.5){
+      monWpIdx=(monWpIdx+1)%monWaypoints.length;
+      // Always pick waypoint that gets closer to player
+      var best=monWpIdx, bestD=9999;
+      monWaypoints.forEach(function(w,i){
+        var ddx=px-w.x,ddz=pz-w.z;
+        var dd=Math.sqrt(ddx*ddx+ddz*ddz);
+        if(dd<bestD){bestD=dd;best=i;}
+      });
+      monWpIdx=best;
+    }
+    targetX=monWaypoints[monWpIdx].x;
+    targetZ=monWaypoints[monWpIdx].z;
+  }
+
+  // Turn toward target
+  var targetAngle=Math.atan2(targetX-monsterPos.x, targetZ-monsterPos.z);
+  var aDiff=targetAngle-monsterAngle;
+  while(aDiff>Math.PI) aDiff-=Math.PI*2;
+  while(aDiff<-Math.PI) aDiff+=Math.PI*2;
+  var turnSpeed = monChasing ? 3.5 : 2.0;
+  monsterAngle+=aDiff*dt*turnSpeed;
+
+  // Move
+  var nx=monsterPos.x+Math.sin(monsterAngle)*spd*dt;
+  var nz=monsterPos.z+Math.cos(monsterAngle)*spd*dt;
+  // Use a smaller collision radius so he doesn't get wedged
+  if(!checkCollision(nx,nz,0.45)){
+    monsterPos.x=nx; monsterPos.z=nz;
+  } else {
+    // Try x only, then z only
+    if(!checkCollision(nx,monsterPos.z,0.45)){
+      monsterPos.x=nx;
+    } else if(!checkCollision(monsterPos.x,nz,0.45)){
+      monsterPos.z=nz;
+    } else {
+      // Skip to next waypoint if truly stuck
+      monWpIdx=(monWpIdx+1)%monWaypoints.length;
+    }
+  }
+
+  monsterGroup.position.set(monsterPos.x,0,monsterPos.z);
+  monsterGroup.rotation.y=monsterAngle;
+
+  // Lumbering walk animation
+  monsterWalkPhase+=dt*2.5;
+  mArmL.rotation.x=Math.sin(monsterWalkPhase)*0.45;
+  mArmR.rotation.x=-Math.sin(monsterWalkPhase)*0.45;
+  mLegL.rotation.x=-Math.sin(monsterWalkPhase)*0.35;
+  mLegR.rotation.x=Math.sin(monsterWalkPhase)*0.35;
+  mBody.rotation.z=Math.sin(monsterWalkPhase*.5)*0.04;
+
+  // Footstep sounds
+  if(t-lastFootstep>0.55&&dist<25){ footstep(); lastFootstep=t; }
+
+  // Danger meter
+  setDanger(Math.max(0,1-dist/22));
+
+  // Moans
+  if(t-lastMoanTime>rng(18,40)&&gameRunning){
+    lastMoanTime=t;
+    if(Math.random()<0.6) moan(); else grunt();
+  }
+  if(dist<5&&Math.random()<dt*0.5) grunt();
+
+  // Catch player
+  if(dist<1.8&&!playerCaught&&gameRunning) triggerCaught();
+
+  // Catch other kids
+  kids.forEach(function(k){
+    if(k.userData.caught) return;
+    var kdx=monsterPos.x-k.position.x, kdz=monsterPos.z-k.position.z;
+    if(Math.sqrt(kdx*kdx+kdz*kdz)<1.6){
+      k.userData.caught=true; k.visible=false; caughtCount++;
+      grunt(); grunt(); updateKidsHUD();
+    }
+  });
+}
+
+// ── KID AI ───────────────────────────────────────────────────────
+function updateKids(dt){
+  kids.forEach(function(k,i){
+    if(k.userData.caught) return;
+    var px=camera.position.x, pz=camera.position.z;
+    var mx=monsterPos.x, mz=monsterPos.z;
+
+    // Follow player loosely, but scatter when monster close
+    var mdx=mx-k.position.x, mdz=mz-k.position.z;
+    var mDist=Math.sqrt(mdx*mdx+mdz*mdz);
+    var pdx=px-k.position.x, pdz=pz-k.position.z;
+    var pDist=Math.sqrt(pdx*pdx+pdz*pdz);
+
+    var angle;
+    if(mDist<8){
+      // Flee from monster
+      angle=Math.atan2(-mdz,-mdx)+rng(-.4,.4);
+      k.userData.fleeing=true;
+    } else if(pDist>4){
+      // Follow player
+      angle=Math.atan2(pdx,pdz)+rng(-.3,.3);
+      k.userData.fleeing=false;
+    } else {
+      k.userData.vx*=0.9; k.userData.vz*=0.9;
+      k.position.x+=k.userData.vx*dt;
+      k.position.z+=k.userData.vz*dt;
+      // Bob
+      k.position.y=Math.abs(Math.sin(Date.now()*.003+i))*0.06;
+      // Point flashlight
+      k.userData.fl.target.position.set(k.position.x+Math.sin(angle||0)*3,0,k.position.z+Math.cos(angle||0)*3);
+      return;
+    }
+    var spd=k.userData.fleeing?4.5:2.2;
+    k.userData.vx=Math.sin(angle)*spd;
+    k.userData.vz=Math.cos(angle)*spd;
+    var nx=k.position.x+k.userData.vx*dt;
+    var nz=k.position.z+k.userData.vz*dt;
+    if(!checkCollision(nx,nz,0.4)){
+      k.position.x=nx; k.position.z=nz;
+    }
+    k.position.y=Math.abs(Math.sin(Date.now()*.003+i))*0.06;
+    k.rotation.y=angle;
+    k.userData.fl.target.position.set(k.position.x+Math.sin(angle)*3,0,k.position.z+Math.cos(angle)*3);
+  });
+}
+
+// ── CAUGHT ───────────────────────────────────────────────────────
+function triggerCaught(){
+  if(playerCaught) return;
+  playerCaught=true;
+  initAudio();
+  // Big grunt
+  for(var i=0;i<3;i++) (function(d){setTimeout(grunt,d);})(i*200);
+
+  var fl=document.getElementById('flash');
+  fl.classList.add('on');
+  setTimeout(function(){fl.classList.remove('on');},600);
+
+  var cDiv=document.getElementById('caught');
+  cDiv.style.display='flex';
+  setTimeout(function(){ cDiv.classList.add('show'); },100);
+  setTimeout(function(){
+    document.getElementById('caught-title').classList.add('show');
+  },600);
+  setTimeout(function(){
+    document.getElementById('caught-sub').classList.add('show');
+  },1100);
+  setTimeout(function(){
+    document.querySelectorAll('.caught-btn').forEach(function(b){ b.classList.add('show'); b.style.opacity='1'; });
+  },1800);
+
+  document.getElementById('keep-running').onclick=function(){
+    playerCaught=false;
+    cDiv.classList.remove('show');
+    setTimeout(function(){ cDiv.style.display='none'; },1500);
+    // Teleport monster away
+    monsterPos.x=-42; monsterPos.z=0;
+    // Give brief grace period
+    monsterStarted=false;
+    setTimeout(function(){ monsterStarted=true; },5000);
+    document.querySelectorAll('.caught-btn').forEach(function(b){ b.classList.remove('show'); b.style.opacity='0'; });
+    document.getElementById('caught-title').classList.remove('show');
+    document.getElementById('caught-sub').classList.remove('show');
+  };
+  document.getElementById('go-inside').onclick=function(){
+    // Fade everything out and show the go inside screen
+    var cDiv=document.getElementById('caught');
+    cDiv.classList.remove('show');
+    setTimeout(function(){ cDiv.style.display='none'; },1500);
+    showInsideScreen();
+  };
+}
+
+// ── WIN ──────────────────────────────────────────────────────────
+function showInsideScreen(){
+  gameRunning=false;
+  var scr=document.getElementById('inside-screen');
+  var ttl=document.getElementById('inside-title');
+  var sub=document.getElementById('inside-sub');
+  var pa=document.getElementById('inside-play-again');
+  var msg = 'The night is over.\nThe lights are all going out on the front porches.\nYour mom tells you to get washed up for bed.\nAnother great session.';
+  ttl.textContent=msg;
+  scr.style.display='flex';
+  setTimeout(function(){ scr.style.opacity='1'; },50);
+  setTimeout(function(){ ttl.style.opacity='1'; },500);
+  setTimeout(function(){ sub.style.opacity='1'; },1800);
+  setTimeout(function(){ pa.style.opacity='1'; pa.onclick=function(){ location.reload(); }; },2800);
+}
+
+function triggerWin(){
+  gameRunning=false;
+  // Turn all porch lights green
+  porchLights.forEach(function(pl){
+    pl.light.color.setHex(0x44ff66);
+    pl.light.intensity=2.5;
+  });
+  var wDiv=document.getElementById('win');
+  wDiv.style.display='flex';
+  setTimeout(function(){ wDiv.classList.add('show'); },100);
+  setTimeout(function(){ document.getElementById('win-title').classList.add('show'); },700);
+  setTimeout(function(){
+    var em = document.getElementById('end-msg');
+    em.textContent = 'As the last of the porch lights flicker,\nyour mom tells you to get washed up for bed.\nAnother great session.';
+    em.style.whiteSpace='pre-line';
+    em.classList.add('show');
+  },1600);
+  setTimeout(function(){
+    var pa=document.getElementById('play-again');
+    pa.style.opacity='1'; pa.style.pointerEvents='auto';
+    pa.onclick=function(){ location.reload(); };
+  },3000);
+}
+
+// ── PORCH LIGHT CHECK ────────────────────────────────────────────
+function checkPorchLight(){
+  var px=camera.position.x, pz=camera.position.z;
+  var inLight=false;
+  porchLights.forEach(function(pl){
+    var dx=px-pl.x, dz=pz-pl.z;
+    if(Math.sqrt(dx*dx+dz*dz)<3.5) inLight=true;
+  });
+  inPorchLight=inLight;
+  if(inLight){
+    porchTimer+=1/60;
+    if(porchTimer>3) monsterSpeed=Math.min(2.5,monsterSpeed+0.01);
+  } else {
+    porchTimer=0;
+    monsterSpeed=Math.max(1.4,monsterSpeed-0.005);
+  }
+
+  // Safe spot check
+  var sdx=px-safeSpotX, sdz=pz-safeSpotZ;
+  var sDist=Math.sqrt(sdx*sdx+sdz*sdz);
+  if(sDist<2.5){
+    if(!inSafeSpot){
+      inSafeSpot=true; safeTimer=0; safeWarned=false;
+      showFoundMsg('You are inside the safe house.\nThe monster cannot reach you here.\nYou have 20 seconds.');
+    }
+    safeTimer+=1/60;
+    // Warning at 15 seconds
+    if(safeTimer>15&&!safeWarned){
+      safeWarned=true;
+      showFoundMsg('5 seconds left in the safe house.\nGet moving.');
+    }
+    // Safe expired
+    if(safeTimer>20){
+      inSafeSpot=false; safeTimer=0; safeWarned=false;
+      showFoundMsg('The safe house is no longer safe.\nRun.');
+    }
+  } else {
+    if(inSafeSpot){ inSafeSpot=false; safeTimer=0; }
+  }
+
+  // Monster cannot enter safe spot
+  if(inSafeSpot){
+    var msdx=monsterPos.x-safeSpotX, msdz=monsterPos.z-safeSpotZ;
+    if(Math.sqrt(msdx*msdx+msdz*msdz)<3){
+      // Push monster away
+      monsterPos.x+=msdx*0.12;
+      monsterPos.z+=msdz*0.12;
+    }
+  }
+}
+
+function showFoundMsg(msg){
+  var el=document.getElementById('found-msg');
+  if(!el){
+    el=document.createElement('div');
+    el.id='found-msg';
+    el.style.cssText='position:fixed;z-index:60;bottom:70px;left:50%;transform:translateX(-50%);'+
+      'color:rgba(180,255,180,1);font-family:Courier New,monospace;font-size:.9rem;'+
+      'letter-spacing:1px;text-align:center;pointer-events:none;'+
+      'background:rgba(0,0,0,0.65);padding:10px 22px;border-radius:3px;'+
+      'white-space:pre-line;opacity:0;transition:opacity .8s;';
+    document.body.appendChild(el);
+  }
+  el.textContent=msg;
+  el.style.opacity='1';
+  clearTimeout(el._t);
+  el._t=setTimeout(function(){ el.style.opacity='0'; },5000);
+}
+
+// ── START GAME ───────────────────────────────────────────────────
+function startGame(){
+  initAudio();
+  timeLeft=cfg.time; totalTime=cfg.time;
+  gameRunning=true;
+
+  // Spawn kids
+  var numKids=cfg.kids-1; // -1 because player is one
+  for(var i=0;i<numKids;i++) makeKid(i);
+  updateKidsHUD();
+
+  document.getElementById('day-display').textContent=cfg.day+' night';
+
+  // Monster starts after 5 seconds
+  setTimeout(function(){ monsterStarted=true; if(audioCtx) moan(); },5000);
+
+  // Ambience
+  scheduleAmbience();
+
+  updateTimer();
+  clock.start();
+}
+
+// ── ANIMATE ──────────────────────────────────────────────────────
+var stepPhase=0, lastStep=0;
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=Math.min(clock.getDelta(),.05);
+  var t=clock.elapsedTime;
+
+  if(!gameRunning){ renderer.render(scene,camera); return; }
+  if(playerCaught){ renderer.render(scene,camera); return; }
+
+  // Timer
+  timeLeft=Math.max(0,timeLeft-dt);
+  updateTimer();
+  if(timeLeft<=0){ triggerWin(); return; }
+
+  // Camera rotation
+  var qY=new THREE.Quaternion(); qY.setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  var qP=new THREE.Quaternion(); qP.setFromAxisAngle(new THREE.Vector3(1,0,0),pitch);
+  camera.quaternion.copy(qY).multiply(qP);
+
+  // Movement
+  var fwd=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  var right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  var move=new THREE.Vector3();
+  if(keys['KeyW']||keys['ArrowUp'])    move.addScaledVector(fwd,1);
+  if(keys['KeyS']||keys['ArrowDown'])  move.addScaledVector(fwd,-1);
+  if(keys['KeyA']||keys['ArrowLeft'])  move.addScaledVector(right,-1);
+  if(keys['KeyD']||keys['ArrowRight']) move.addScaledVector(right,1);
+  if(mobileMove.x!==0||mobileMove.y!==0){
+    move.addScaledVector(fwd,-mobileMove.y);
+    move.addScaledVector(right,mobileMove.x);
+  }
+  var moving=move.length()>0;
+  if(moving){
+    move.normalize();
+    var spd=4.8;
+    var nx=camera.position.x+move.x*spd*dt;
+    var nz=camera.position.z+move.z*spd*dt;
+    if(!checkCollision(nx,camera.position.z,0.35)) camera.position.x=nx;
+    if(!checkCollision(camera.position.x,nz,0.35)) camera.position.z=nz;
+    // Footstep bob
+    stepPhase+=dt*6;
+    camera.position.y=1.7+Math.sin(stepPhase)*0.06;
+  } else {
+    camera.position.y=1.7;
+  }
+
+  // Flashlight follows camera
+  var fl=flashlight;
+  fl.position.copy(camera.position);
+  fl.position.y-=0.1;
+  var fdir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  fl.target.position.copy(camera.position).addScaledVector(fdir,8);
+  fl.target.updateMatrixWorld();
+
+  // Monster
+  updateMonster(dt,t);
+  updateKids(dt);
+  checkPorchLight();
+
+  renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',function(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+})();
+</script>
+</body>
+</html>
